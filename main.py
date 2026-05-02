@@ -762,133 +762,81 @@ class FarmGame:
             y_offset += 80
     
     def handle_click(self, mouse_pos):
-        for button in self.buttons:
-            if button['rect'].collidepoint(mouse_pos):
-                if button['action'] == 'back':
-                    self.current_page = 'main'
-                    self.refresh_game_data()
-                return
-        
-        if self.current_page == 'main':
-            for button in self.toolbar_buttons:
+        try:
+            for button in self.buttons:
                 if button['rect'].collidepoint(mouse_pos):
-                    action = button['action']
-                    if action == 'show_seeds':
-                        self.current_page = 'seeds'
-                        self.shop_items = []
-                    elif action == 'show_tools':
-                        self.current_page = 'tools'
-                        self.shop_items = []
-                    elif action == 'show_shop':
-                        self.current_page = 'shop'
-                        self.shop_items = []
-                    elif action == 'show_warehouse':
-                        self.current_page = 'warehouse'
-                        self.warehouse_items = []
-                    elif action == 'expand':
-                        cost = self.grid_size * 100
-                        if self.grid_size >= 6:
-                            self.show_message("农场已达到最大规模！")
-                        elif self.coins < cost:
-                            self.show_message(f"金币不足！需要 {cost} 金币")
-                        else:
-                            if self.db.expand_grid():
-                                self.show_message(f"农场扩建成功！花费 {cost} 金币")
-                                self.refresh_game_data()
+                    if button['action'] == 'back':
+                        self.current_page = 'main'
+                        self.refresh_game_data()
                     return
             
-            grid_width = self.grid_size * TILE_SIZE
-            grid_height = self.grid_size * TILE_SIZE
-            start_x = GRID_OFFSET_X
-            start_y = GRID_OFFSET_Y
-            
-            if (start_x <= mouse_pos[0] <= start_x + grid_width and
-                start_y <= mouse_pos[1] <= start_y + grid_height):
-                
-                tile_x = (mouse_pos[0] - start_x) // TILE_SIZE
-                tile_y = (mouse_pos[1] - start_y) // TILE_SIZE
-                
-                tile_data = None
-                for tile in self.farm_grid:
-                    if tile[0] == tile_x and tile[1] == tile_y:
-                        tile_data = tile
-                        break
-                
-                if tile_data:
-                    crop_name = tile_data[2]
-                    current_stage = tile_data[3]
-                    watered = tile_data[4]
-                    has_weed = tile_data[5]
-                    grow_start_time = tile_data[6]
-                    
-                    if self.selected_seed and not crop_name:
-                        seed_quantity = self.db.get_inventory_item('seed', self.selected_seed)
-                        if seed_quantity > 0:
-                            self.db.update_inventory('seed', self.selected_seed, -1)
-                            self.db.update_farm_tile(
-                                tile_x, tile_y,
-                                crop_name=self.selected_seed,
-                                current_stage=0,
-                                grow_start_time=time.time()
-                            )
-                            translated_seed = self.get_translated_name(self.selected_seed)
-                            self.show_message(f"播种了 {translated_seed}！")
-                            self.refresh_game_data()
-                        else:
-                            translated_seed = self.get_translated_name(self.selected_seed)
-                            self.show_message(f"{translated_seed} 种子不足！")
-                    
-                    elif self.selected_tool == 'watering_can':
-                        if crop_name and not watered:
-                            self.db.update_farm_tile(tile_x, tile_y, watered=1)
-                            self.show_message("浇水成功！")
-                            self.refresh_game_data()
-                        elif not crop_name:
-                            self.show_message("这块地还没有种植作物！")
-                    
-                    elif self.selected_tool == 'fertilizer':
-                        if crop_name:
-                            fert_quantity = self.db.get_inventory_item('tool', 'fertilizer')
-                            if fert_quantity > 0:
-                                self.db.update_inventory('tool', 'fertilizer', -1)
-                                if grow_start_time:
-                                    crop_info = self.db.get_crop_info(crop_name)
-                                    if crop_info:
-                                        grow_time = crop_info[3]
-                                        new_start_time = grow_start_time - (grow_time * 0.3)
-                                        self.db.update_farm_tile(tile_x, tile_y, grow_start_time=new_start_time)
-                                self.show_message("使用肥料，生长加速！")
-                                self.refresh_game_data()
+            if self.current_page == 'main':
+                for button in self.toolbar_buttons:
+                    if button['rect'].collidepoint(mouse_pos):
+                        action = button['action']
+                        if action == 'show_seeds':
+                            self.current_page = 'seeds'
+                            self.seeds_page_items = []
+                        elif action == 'show_tools':
+                            self.current_page = 'tools'
+                            self.tools_page_items = []
+                        elif action == 'show_shop':
+                            self.current_page = 'shop'
+                            self.shop_items = []
+                        elif action == 'show_warehouse':
+                            self.current_page = 'warehouse'
+                            self.warehouse_items = []
+                        elif action == 'expand':
+                            cost = self.grid_size * 100
+                            if self.grid_size >= 6:
+                                self.show_message("农场已达到最大规模！")
+                            elif self.coins < cost:
+                                self.show_message(f"金币不足！需要 {cost} 金币")
                             else:
-                                self.show_message("肥料不足！")
-                        else:
-                            self.show_message("这块地还没有种植作物！")
+                                if self.db.expand_grid():
+                                    self.show_message(f"农场扩建成功！花费 {cost} 金币")
+                                    self.refresh_game_data()
+                        return
+                
+                grid_width = self.grid_size * TILE_SIZE
+                grid_height = self.grid_size * TILE_SIZE
+                start_x = GRID_OFFSET_X
+                start_y = GRID_OFFSET_Y
+                
+                if (start_x <= mouse_pos[0] <= start_x + grid_width and
+                    start_y <= mouse_pos[1] <= start_y + grid_height):
                     
-                    elif self.selected_tool == 'herbicide':
-                        if has_weed:
-                            herb_quantity = self.db.get_inventory_item('tool', 'herbicide')
-                            if herb_quantity > 0:
-                                self.db.update_inventory('tool', 'herbicide', -1)
-                                self.db.update_farm_tile(tile_x, tile_y, has_weed=0)
-                                self.show_message("清除杂草成功！")
-                                self.refresh_game_data()
-                            else:
-                                self.show_message("除草剂不足！")
-                        else:
-                            self.show_message("这块地没有杂草！")
+                    tile_x = (mouse_pos[0] - start_x) // TILE_SIZE
+                    tile_y = (mouse_pos[1] - start_y) // TILE_SIZE
                     
-                    elif crop_name:
-                        crop_info = self.db.get_crop_info(crop_name)
-                        if crop_info:
-                            stages = crop_info[4]
-                            grow_time = crop_info[3]
-                            
-                            if grow_start_time:
+                    tile_data = None
+                    for tile in self.farm_grid:
+                        if tile[0] == tile_x and tile[1] == tile_y:
+                            tile_data = tile
+                            break
+                    
+                    if tile_data:
+                        crop_name = tile_data[2]
+                        current_stage = tile_data[3]
+                        watered = tile_data[4]
+                        has_weed = tile_data[5]
+                        grow_start_time = tile_data[6]
+                        
+                        is_mature = False
+                        if crop_name and grow_start_time:
+                            crop_info = self.db.get_crop_info(crop_name)
+                            if crop_info:
+                                stages = crop_info[4]
+                                grow_time = crop_info[3]
                                 elapsed = time.time() - grow_start_time
                                 progress = min(elapsed / grow_time, 1.0)
-                                current_stage = int(progress * (stages - 1))
-                            
-                            if current_stage >= stages - 1:
+                                actual_stage = int(progress * (stages - 1))
+                                if actual_stage >= stages - 1:
+                                    is_mature = True
+                        
+                        if is_mature and crop_name:
+                            crop_info = self.db.get_crop_info(crop_name)
+                            if crop_info:
                                 self.db.add_to_warehouse(crop_name, 1)
                                 self.db.update_farm_tile(
                                     tile_x, tile_y,
@@ -900,47 +848,155 @@ class FarmGame:
                                 translated_crop = self.get_translated_name(crop_name)
                                 self.show_message(f"收获了 {translated_crop}！已存入仓库")
                                 self.refresh_game_data()
+                            return
+                        
+                        if self.selected_seed and not crop_name:
+                            seed_quantity = self.db.get_inventory_item('seed', self.selected_seed)
+                            if seed_quantity > 0:
+                                self.db.update_inventory('seed', self.selected_seed, -1)
+                                self.db.update_farm_tile(
+                                    tile_x, tile_y,
+                                    crop_name=self.selected_seed,
+                                    current_stage=0,
+                                    grow_start_time=time.time()
+                                )
+                                translated_seed = self.get_translated_name(self.selected_seed)
+                                self.show_message(f"播种了 {translated_seed}！")
+                                self.refresh_game_data()
                             else:
-                                translated_crop = self.get_translated_name(crop_name)
-                                self.show_message(f"{translated_crop} 还未成熟...")
+                                translated_seed = self.get_translated_name(self.selected_seed)
+                                self.show_message(f"{translated_seed} 种子不足！")
+                        
+                        elif self.selected_tool == 'watering_can':
+                            if crop_name and not watered:
+                                self.db.update_farm_tile(tile_x, tile_y, watered=1)
+                                self.show_message("浇水成功！")
+                                self.refresh_game_data()
+                            elif not crop_name:
+                                self.show_message("这块地还没有种植作物！")
+                        
+                        elif self.selected_tool == 'fertilizer':
+                            if crop_name:
+                                fert_quantity = self.db.get_inventory_item('tool', 'fertilizer')
+                                if fert_quantity > 0:
+                                    self.db.update_inventory('tool', 'fertilizer', -1)
+                                    if grow_start_time:
+                                        crop_info = self.db.get_crop_info(crop_name)
+                                        if crop_info:
+                                            grow_time = crop_info[3]
+                                            new_start_time = grow_start_time - (grow_time * 0.3)
+                                            self.db.update_farm_tile(tile_x, tile_y, grow_start_time=new_start_time)
+                                    self.show_message("使用肥料，生长加速！")
+                                    self.refresh_game_data()
+                                else:
+                                    self.show_message("肥料不足！")
+                            else:
+                                self.show_message("这块地还没有种植作物！")
+                        
+                        elif self.selected_tool == 'herbicide':
+                            if has_weed:
+                                herb_quantity = self.db.get_inventory_item('tool', 'herbicide')
+                                if herb_quantity > 0:
+                                    self.db.update_inventory('tool', 'herbicide', -1)
+                                    self.db.update_farm_tile(tile_x, tile_y, has_weed=0)
+                                    self.show_message("清除杂草成功！")
+                                    self.refresh_game_data()
+                                else:
+                                    self.show_message("除草剂不足！")
+                            else:
+                                self.show_message("这块地没有杂草！")
+                        
+                        elif crop_name:
+                            crop_info = self.db.get_crop_info(crop_name)
+                            if crop_info:
+                                stages = crop_info[4]
+                                grow_time = crop_info[3]
+                                
+                                actual_stage = 0
+                                if grow_start_time:
+                                    elapsed = time.time() - grow_start_time
+                                    progress = min(elapsed / grow_time, 1.0)
+                                    actual_stage = int(progress * (stages - 1))
+                                
+                                if actual_stage >= stages - 1:
+                                    self.db.add_to_warehouse(crop_name, 1)
+                                    self.db.update_farm_tile(
+                                        tile_x, tile_y,
+                                        crop_name=None,
+                                        current_stage=0,
+                                        watered=0,
+                                        grow_start_time=None
+                                    )
+                                    translated_crop = self.get_translated_name(crop_name)
+                                    self.show_message(f"收获了 {translated_crop}！已存入仓库")
+                                    self.refresh_game_data()
+                                else:
+                                    translated_crop = self.get_translated_name(crop_name)
+                                    self.show_message(f"{translated_crop} 还未成熟...")
+            
+            elif self.current_page == 'shop':
+                if not self.shop_items:
+                    self.show_message("请稍候，商品正在加载...")
+                    return
+                
+                for item in self.shop_items:
+                    if item and item.get('buy_rect') and item['buy_rect'].collidepoint(mouse_pos):
+                        if self.coins >= item.get('price', 0):
+                            item_type = item.get('type', 'seed')
+                            item_name = item.get('name', '')
+                            if item_name:
+                                self.db.update_coins(-item['price'])
+                                self.db.update_inventory(item_type, item_name, 1)
+                                translated_name = self.get_translated_name(item_name)
+                                self.show_message(f"购买了 {translated_name}！")
+                                self.refresh_game_data()
+                        else:
+                            self.show_message("金币不足！")
+            
+            elif self.current_page == 'warehouse':
+                if not self.warehouse_items:
+                    return
+                
+                for item in self.warehouse_items:
+                    if item and item.get('sell_rect') and item['sell_rect'].collidepoint(mouse_pos):
+                        crop_name = item.get('crop_name', '')
+                        if crop_name:
+                            earnings = self.db.sell_crop(crop_name)
+                            if earnings:
+                                self.show_message(f"出售成功！获得 {earnings} 金币")
+                                self.refresh_game_data()
+            
+            elif self.current_page == 'seeds':
+                if not self.seeds_page_items:
+                    return
+                
+                for item in self.seeds_page_items:
+                    if item and item.get('type') == 'select_seed' and item.get('rect') and item['rect'].collidepoint(mouse_pos):
+                        item_name = item.get('name', '')
+                        if item_name:
+                            self.selected_seed = item_name
+                            self.selected_tool = None
+                            translated_name = self.get_translated_name(item_name)
+                            self.show_message(f"选择了种子: {translated_name}")
+                            self.current_page = 'main'
+            
+            elif self.current_page == 'tools':
+                if not self.tools_page_items:
+                    return
+                
+                for item in self.tools_page_items:
+                    if item and item.get('type') == 'select_tool' and item.get('rect') and item['rect'].collidepoint(mouse_pos):
+                        item_name = item.get('name', '')
+                        if item_name:
+                            self.selected_tool = item_name
+                            self.selected_seed = None
+                            translated_name = self.get_translated_name(item_name)
+                            self.show_message(f"选择了工具: {translated_name}")
+                            self.current_page = 'main'
         
-        elif self.current_page == 'shop':
-            for item in self.shop_items:
-                if item.get('buy_rect') and item['buy_rect'].collidepoint(mouse_pos):
-                    if self.coins >= item['price']:
-                        self.db.update_coins(-item['price'])
-                        self.db.update_inventory(item['type'], item['name'], 1)
-                        translated_name = self.get_translated_name(item['name'])
-                        self.show_message(f"购买了 {translated_name}！")
-                        self.refresh_game_data()
-                    else:
-                        self.show_message("金币不足！")
-        
-        elif self.current_page == 'warehouse':
-            for item in self.warehouse_items:
-                if item.get('sell_rect') and item['sell_rect'].collidepoint(mouse_pos):
-                    earnings = self.db.sell_crop(item['crop_name'])
-                    if earnings:
-                        self.show_message(f"出售成功！获得 {earnings} 金币")
-                        self.refresh_game_data()
-        
-        elif self.current_page == 'seeds':
-            for item in self.seeds_page_items:
-                if item['type'] == 'select_seed' and item['rect'].collidepoint(mouse_pos):
-                    self.selected_seed = item['name']
-                    self.selected_tool = None
-                    translated_name = self.get_translated_name(item['name'])
-                    self.show_message(f"选择了种子: {translated_name}")
-                    self.current_page = 'main'
-        
-        elif self.current_page == 'tools':
-            for item in self.tools_page_items:
-                if item['type'] == 'select_tool' and item['rect'].collidepoint(mouse_pos):
-                    self.selected_tool = item['name']
-                    self.selected_seed = None
-                    translated_name = self.get_translated_name(item['name'])
-                    self.show_message(f"选择了工具: {translated_name}")
-                    self.current_page = 'main'
+        except Exception as e:
+            self.show_message(f"操作出错: {str(e)[:30]}")
+            print(f"Error in handle_click: {e}")
     
     def update(self):
         current_time = time.time()
