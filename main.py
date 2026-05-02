@@ -2,6 +2,7 @@ import pygame
 import sqlite3
 import time
 import os
+import sys
 
 pygame.init()
 
@@ -30,6 +31,34 @@ DARK_GRAY = (105, 105, 105)
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("像素农场模拟")
 clock = pygame.time.Clock()
+
+NAME_TRANSLATIONS = {
+    'wheat': '小麦',
+    'corn': '玉米',
+    'tomato': '番茄',
+    'carrot': '胡萝卜',
+    'potato': '土豆',
+    'fertilizer': '肥料',
+    'herbicide': '除草剂',
+    'watering_can': '浇水壶'
+}
+
+def get_chinese_font(size):
+    font_paths = [
+        "C:/Windows/Fonts/msyh.ttc",
+        "C:/Windows/Fonts/simhei.ttf",
+        "C:/Windows/Fonts/simsun.ttc",
+        "C:/Windows/Fonts/msyhbd.ttc",
+    ]
+    
+    for font_path in font_paths:
+        if os.path.exists(font_path):
+            try:
+                return pygame.font.Font(font_path, size)
+            except:
+                continue
+    
+    return pygame.font.Font(None, size)
 
 class GameDatabase:
     def __init__(self):
@@ -348,12 +377,14 @@ class FarmGame:
         self.selected_tool = 'watering_can'
         self.selected_seed = None
         self.current_page = 'main'
-        self.font = pygame.font.Font(None, 36)
-        self.small_font = pygame.font.Font(None, 24)
+        self.font = get_chinese_font(36)
+        self.small_font = get_chinese_font(24)
         self.buttons = []
         self.toolbar_buttons = []
         self.shop_items = []
         self.warehouse_items = []
+        self.seeds_page_items = []
+        self.tools_page_items = []
         self.animation_time = 0
         self.last_update = time.time()
         self.message = ""
@@ -361,6 +392,9 @@ class FarmGame:
         
         self.refresh_game_data()
         self.setup_buttons()
+    
+    def get_translated_name(self, name):
+        return NAME_TRANSLATIONS.get(name, name)
     
     def refresh_game_data(self):
         player_data = self.db.get_player_data()
@@ -399,8 +433,8 @@ class FarmGame:
         if button['rect'].collidepoint(mouse_pos):
             color = tuple(min(c + 30, 255) for c in color)
         
-        pygame.draw.rect(screen, color, button['rect'], border_radius=5)
-        pygame.draw.rect(screen, BLACK, button['rect'], 2, border_radius=5)
+        pygame.draw.rect(screen, color, button['rect'])
+        pygame.draw.rect(screen, BLACK, button['rect'], 2)
         
         text_surface = self.small_font.render(button['text'], True, BLACK)
         text_rect = text_surface.get_rect(center=button['rect'].center)
@@ -414,9 +448,11 @@ class FarmGame:
         
         if self.selected_seed:
             seed_quantity = self.db.get_inventory_item('seed', self.selected_seed)
-            self.draw_text(f"当前种子: {self.selected_seed} x{seed_quantity}", 200, 15, GREEN)
+            translated_seed = self.get_translated_name(self.selected_seed)
+            self.draw_text(f"当前种子: {translated_seed} x{seed_quantity}", 200, 15, GREEN)
         elif self.selected_tool:
-            self.draw_text(f"当前工具: {self.selected_tool}", 200, 15, ORANGE)
+            translated_tool = self.get_translated_name(self.selected_tool)
+            self.draw_text(f"当前工具: {translated_tool}", 200, 15, ORANGE)
         
         if self.message_timer > 0:
             self.draw_text(self.message, SCREEN_WIDTH // 2 - len(self.message) * 8, 15, RED)
@@ -515,6 +551,7 @@ class FarmGame:
         
         for crop in self.crops:
             name, seed_price, sell_price, _, _ = crop
+            translated_name = self.get_translated_name(name)
             item_rect = pygame.Rect(120, y_offset, 200, 40)
             
             if item_rect.collidepoint(mouse_pos):
@@ -523,7 +560,7 @@ class FarmGame:
                 pygame.draw.rect(screen, LIGHT_GRAY, item_rect)
             pygame.draw.rect(screen, BLACK, item_rect, 1)
             
-            self.draw_text(f"{name}: 种子{seed_price}金币", item_rect.x + 10, item_rect.y + 10, BLACK, self.small_font)
+            self.draw_text(f"{translated_name}: 种子{seed_price}金币", item_rect.x + 10, item_rect.y + 10, BLACK, self.small_font)
             
             buy_button = pygame.Rect(item_rect.right + 10, y_offset, 60, 40)
             if buy_button.collidepoint(mouse_pos):
@@ -553,6 +590,7 @@ class FarmGame:
         ]
         
         for tool in tools:
+            translated_name = self.get_translated_name(tool['name'])
             item_rect = pygame.Rect(470, y_offset, 200, 40)
             
             if item_rect.collidepoint(mouse_pos):
@@ -561,7 +599,7 @@ class FarmGame:
                 pygame.draw.rect(screen, LIGHT_GRAY, item_rect)
             pygame.draw.rect(screen, BLACK, item_rect, 1)
             
-            self.draw_text(f"{tool['name']}: {tool['price']}金币", item_rect.x + 10, item_rect.y + 10, BLACK, self.small_font)
+            self.draw_text(f"{translated_name}: {tool['price']}金币", item_rect.x + 10, item_rect.y + 10, BLACK, self.small_font)
             
             buy_button = pygame.Rect(item_rect.right + 10, y_offset, 60, 40)
             if buy_button.collidepoint(mouse_pos):
@@ -599,6 +637,7 @@ class FarmGame:
             if not crop_info:
                 continue
             
+            translated_name = self.get_translated_name(crop_name)
             sell_price = crop_info[2]
             total_value = sell_price * quantity
             
@@ -610,7 +649,7 @@ class FarmGame:
                 pygame.draw.rect(screen, LIGHT_GRAY, item_rect)
             pygame.draw.rect(screen, BLACK, item_rect, 2)
             
-            self.draw_text(f"{crop_name} x{quantity}", item_rect.x + 20, item_rect.y + 5, BLACK, self.small_font)
+            self.draw_text(f"{translated_name} x{quantity}", item_rect.x + 20, item_rect.y + 5, BLACK, self.small_font)
             self.draw_text(f"单价: {sell_price} 总价值: {total_value}", item_rect.x + 20, item_rect.y + 25, BLACK, self.small_font)
             
             sell_button = pygame.Rect(item_rect.right + 20, y_offset, 80, 50)
@@ -640,11 +679,13 @@ class FarmGame:
             return
         
         y_offset = 130
+        self.seeds_page_items = []
         
         for item_type, item_name, quantity in seed_items:
             if quantity <= 0:
                 continue
             
+            translated_name = self.get_translated_name(item_name)
             item_rect = pygame.Rect(250, y_offset, 300, 60)
             
             if item_rect.collidepoint(mouse_pos):
@@ -656,9 +697,9 @@ class FarmGame:
             if self.selected_seed == item_name:
                 pygame.draw.rect(screen, YELLOW, item_rect, 4)
             
-            self.draw_text(f"{item_name} x{quantity}", item_rect.x + 20, item_rect.y + 15, BLACK)
+            self.draw_text(f"{translated_name} x{quantity}", item_rect.x + 20, item_rect.y + 15, BLACK)
             
-            self.shop_items.append({
+            self.seeds_page_items.append({
                 'rect': item_rect,
                 'type': 'select_seed',
                 'name': item_name
@@ -672,6 +713,7 @@ class FarmGame:
         tool_items = [item for item in self.inventory if item[0] == 'tool']
         
         y_offset = 130
+        self.tools_page_items = []
         
         watering_rect = pygame.Rect(250, y_offset, 300, 60)
         if watering_rect.collidepoint(mouse_pos):
@@ -685,7 +727,7 @@ class FarmGame:
         
         self.draw_text("浇水壶 (无限)", watering_rect.x + 20, watering_rect.y + 15, BLACK)
         
-        self.shop_items.append({
+        self.tools_page_items.append({
             'rect': watering_rect,
             'type': 'select_tool',
             'name': 'watering_can'
@@ -697,6 +739,7 @@ class FarmGame:
             if quantity <= 0:
                 continue
             
+            translated_name = self.get_translated_name(item_name)
             item_rect = pygame.Rect(250, y_offset, 300, 60)
             
             if item_rect.collidepoint(mouse_pos):
@@ -708,9 +751,9 @@ class FarmGame:
             if self.selected_tool == item_name:
                 pygame.draw.rect(screen, YELLOW, item_rect, 4)
             
-            self.draw_text(f"{item_name} x{quantity}", item_rect.x + 20, item_rect.y + 15, BLACK)
+            self.draw_text(f"{translated_name} x{quantity}", item_rect.x + 20, item_rect.y + 15, BLACK)
             
-            self.shop_items.append({
+            self.tools_page_items.append({
                 'rect': item_rect,
                 'type': 'select_tool',
                 'name': item_name
@@ -788,10 +831,12 @@ class FarmGame:
                                 current_stage=0,
                                 grow_start_time=time.time()
                             )
-                            self.show_message(f"播种了 {self.selected_seed}！")
+                            translated_seed = self.get_translated_name(self.selected_seed)
+                            self.show_message(f"播种了 {translated_seed}！")
                             self.refresh_game_data()
                         else:
-                            self.show_message(f"{self.selected_seed} 种子不足！")
+                            translated_seed = self.get_translated_name(self.selected_seed)
+                            self.show_message(f"{translated_seed} 种子不足！")
                     
                     elif self.selected_tool == 'watering_can':
                         if crop_name and not watered:
@@ -852,10 +897,12 @@ class FarmGame:
                                     watered=0,
                                     grow_start_time=None
                                 )
-                                self.show_message(f"收获了 {crop_name}！已存入仓库")
+                                translated_crop = self.get_translated_name(crop_name)
+                                self.show_message(f"收获了 {translated_crop}！已存入仓库")
                                 self.refresh_game_data()
                             else:
-                                self.show_message(f"{crop_name} 还未成熟...")
+                                translated_crop = self.get_translated_name(crop_name)
+                                self.show_message(f"{translated_crop} 还未成熟...")
         
         elif self.current_page == 'shop':
             for item in self.shop_items:
@@ -863,7 +910,8 @@ class FarmGame:
                     if self.coins >= item['price']:
                         self.db.update_coins(-item['price'])
                         self.db.update_inventory(item['type'], item['name'], 1)
-                        self.show_message(f"购买了 {item['name']}！")
+                        translated_name = self.get_translated_name(item['name'])
+                        self.show_message(f"购买了 {translated_name}！")
                         self.refresh_game_data()
                     else:
                         self.show_message("金币不足！")
@@ -877,19 +925,21 @@ class FarmGame:
                         self.refresh_game_data()
         
         elif self.current_page == 'seeds':
-            for item in self.shop_items:
+            for item in self.seeds_page_items:
                 if item['type'] == 'select_seed' and item['rect'].collidepoint(mouse_pos):
                     self.selected_seed = item['name']
                     self.selected_tool = None
-                    self.show_message(f"选择了种子: {item['name']}")
+                    translated_name = self.get_translated_name(item['name'])
+                    self.show_message(f"选择了种子: {translated_name}")
                     self.current_page = 'main'
         
         elif self.current_page == 'tools':
-            for item in self.shop_items:
+            for item in self.tools_page_items:
                 if item['type'] == 'select_tool' and item['rect'].collidepoint(mouse_pos):
                     self.selected_tool = item['name']
                     self.selected_seed = None
-                    self.show_message(f"选择了工具: {item['name']}")
+                    translated_name = self.get_translated_name(item['name'])
+                    self.show_message(f"选择了工具: {translated_name}")
                     self.current_page = 'main'
     
     def update(self):
